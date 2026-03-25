@@ -20,3 +20,9 @@
 body {
     font-family: var(--fonte-principal);
 }
+
+/* Utilitário de visibilidade para mensagens de erro inline.
+   Usado pelos helpers em js/utils/ui.js. */
+.visivel {
+    display: block !important;
+}

@@ -1,112 +1,58 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
-import { getFirestore, collection, addDoc, getDocs, doc, serverTimestamp, getDoc } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
+import { inicializarHeader } from "./components/header.js";
+import { criarCardEvento } from "./components/eventoCard.js";
+import { buscarTodosEventos } from "./services/eventoService.js";
 
-// Configuração do Firebase
-const firebaseConfig = {
-  apiKey: "AIzaSyDcqw47MmWmF2B7NtsAJ5FFu4VS4B5tAS4",
-  authDomain: "login-cadastro-72828.firebaseapp.com",
-  projectId: "login-cadastro-72828",
-  storageBucket: "login-cadastro-72828.firebasestorage.app",
-  messagingSenderId: "364332563538",
-  appId: "1:364332563538:web:fc78156ad3f08a001bb38b"
-};
+// --- Header ---
+inicializarHeader();
 
-const app = initializeApp(firebaseConfig)
-const auth = getAuth(app)
-const db = getFirestore(app)
+// --- Elementos da página ---
+const listaEventos = document.getElementById("lista-eventos");
+const inputPesquisa = document.getElementById("input-pesquisar-eventos");
+const mensagemVazia = document.getElementById("mensagem-nenhum-evento");
 
-const iconMenu = document.getElementById('icon-menu')
-const linksMenu = document.getElementById('header-links')
-let menuAberto = false
+// --- Filtro de pesquisa ---
+function inicializarFiltroPesquisa() {
+  if (!inputPesquisa) return;
 
-iconMenu.addEventListener('click', ()=> {
-    if(!menuAberto) {
-        linksMenu.classList.add('active')
-        iconMenu.innerHTML = '<i class="fa-solid fa-xmark"></i>'
-    } else{
-        linksMenu.classList.remove('active')
-        iconMenu.innerHTML = '<i class="fa-solid fa-bars"></i>'
+  inputPesquisa.addEventListener("input", () => {
+    const filtro = inputPesquisa.value.toLowerCase().trim();
+    const cards = listaEventos?.querySelectorAll(".evento") ?? [];
+    let algumVisivel = false;
+
+    cards.forEach((card) => {
+      const visivel = card.textContent.toLowerCase().includes(filtro);
+      card.style.display = visivel ? "" : "none";
+      if (visivel) algumVisivel = true;
+    });
+
+    if (mensagemVazia) {
+      mensagemVazia.style.display = algumVisivel || cards.length === 0 ? "none" : "block";
     }
-    menuAberto = !menuAberto
-})
+  });
+}
 
-// validação de user autenticado (header) 
-const navUserLogado = document.getElementById('header-nav-logado')
-const navUserDeslogado = document.getElementById('header-nav')
-
-onAuthStateChanged(auth, async (user) => {
-
-  const userDocRef = doc(db, "users", user.uid);
-  const docSnapshot = await getDoc(userDocRef);
-  const userData = docSnapshot.data();
-
-  if (!user) {
-      navUserDeslogado.style.display = 'block';
-      navUserLogado.style.display = 'none';
-  } else {
-      navUserDeslogado.style.display = 'none';
-      navUserLogado.style.display = 'block';
-      navUserLogado.innerHTML += `Olá, ${userData.displayName}`
-  }
-});
-
-
-const listaEventos = document.getElementById('lista-eventos')
-
+// --- Carregamento dos eventos ---
 async function carregarEventos() {
+  if (!listaEventos) return;
+
   try {
-    const querySnapshot = await getDocs(collection(db, "postagens"))
-    listaEventos.innerHTML = ''
+    const eventos = await buscarTodosEventos();
 
-    querySnapshot.forEach((doc) => {
-      const evento = doc.data()
-      listaEventos.innerHTML += 
-      `
-        <div class="evento"  data-aos="zoom-in" data-aos-duration="700" data-aos-once="true">
-          ${evento.imagemUrl ? `<img src="${evento.imagemUrl}" alt="Imagem do evento">` : ''}
-          <div class="infos-evento">
-            <p class="categoria">${evento.categoria}</p>
-            <h2 class="titulo">${evento.titulo}</h2>
-            <div class="data-e-horario">
-              <p class="data"><span class="strong-text">Data:</span> ${evento.data}</p>
-              <div class="barra"></div>
-              <p class="horario"><span class="strong-text">Horário:</span> ${evento.horario}</p>
-            </div>
-            <p class="local"><span class="strong-text">Local:</span> ${evento.local}</p>
-          </div>
-        </div>
-      `
-    });
+    if (eventos.length === 0) {
+      listaEventos.innerHTML = "<p>Nenhum evento publicado ainda.</p>";
+      return;
+    }
 
-    const inputPesquisarEventos = document.getElementById('input-pesquisar-eventos');
-    const cardsEventos = document.querySelectorAll('.evento');
-    const mensagemNenhumEvento = document.getElementById('mensagem-nenhum-evento'); 
-    
-    inputPesquisarEventos.addEventListener('input', () => {
-      const filtroEventos = inputPesquisarEventos.value.toLowerCase();
-      let algumVisivel = false;
-    
-      cardsEventos.forEach(cardEvento => {
-        const text = cardEvento.textContent.toLowerCase();
-        const deveMostrar = text.includes(filtroEventos);
-        cardEvento.style.display = deveMostrar ? 'block' : 'none';
-    
-        if (deveMostrar) {
-          algumVisivel = true;
-        }
-      });
-    
-      mensagemNenhumEvento.style.display = algumVisivel ? 'none' : 'block';
-    });
-    
+    listaEventos.innerHTML = eventos
+      .map((evento) => criarCardEvento(evento, { comAnimacao: true }))
+      .join("");
 
-
+    inicializarFiltroPesquisa();
   } catch (error) {
-    console.error("Erro ao carregar eventos:", error)
-    listaEventos.innerHTML = "<p>Erro ao carregar eventos.</p>"
+    console.error("Erro ao carregar eventos:", error);
+    listaEventos.innerHTML = "<p>Não foi possível carregar os eventos. Tente novamente.</p>";
   }
 }
-carregarEventos()
 
-
+// --- Inicialização ---
+carregarEventos();
